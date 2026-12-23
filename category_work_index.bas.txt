@@ -1,0 +1,101 @@
+Option Explicit
+
+' data は、各アイテムが Dictionary 型である Collection。
+' 各 Dictionary は「列1」（カテゴリ名）と「列2」（作業名）を持つ。
+'
+' Collection はカテゴリごとに連続して並び、
+' 同一カテゴリ内の作業名は重複しないことを前提とする。
+
+' Collection のインデックスを作成する。
+' index(category)(work) = Collection の番号
+Public Function CreateWorkIndex(ByVal data As Collection) As Object
+
+    Dim index As Object
+    Dim subDict As Object
+    Dim item As Object
+
+    Dim i As Long
+    Dim category As String
+    Dim currentCategory As String
+    Dim work As String
+
+    Set index = CreateObject("Scripting.Dictionary")
+    currentCategory = vbNullString
+
+    For i = 1 To data.Count
+
+        Set item = data(i)
+
+        category = CStr(item("列1"))
+        work = CStr(item("列2"))
+
+        ' カテゴリが切り替わったときに、そのカテゴリ用 Dictionary を作成
+        If category <> currentCategory Then
+            Set subDict = CreateObject("Scripting.Dictionary")
+            index.Add category, subDict
+            currentCategory = category
+        End If
+
+        ' 作業名をキー、Collection の番号を値として登録
+        subDict.Add work, i
+
+    Next i
+
+    Set CreateWorkIndex = index
+
+End Function
+
+
+' 指定したカテゴリ内で、指定作業名の1つ前の作業名を返す。
+' カテゴリ内の先頭、カテゴリ不在、作業名不在の場合は "" を返す。
+Public Function GetPreviousWork( _
+    ByVal data As Collection, _
+    ByVal index As Object, _
+    ByVal category As String, _
+    ByVal work As String) As String
+
+    Dim subDict As Object
+    Dim currentIndex As Long
+    Dim firstIndex As Long
+
+    GetPreviousWork = vbNullString
+
+    ' カテゴリの存在確認
+    If Not index.Exists(category) Then Exit Function
+
+    Set subDict = index(category)
+
+    ' 作業名の存在確認
+    If Not subDict.Exists(work) Then Exit Function
+
+    currentIndex = CLng(subDict(work))
+
+    ' このカテゴリ内で最初の Collection 番号を取得
+    firstIndex = CLng(subDict.Items()(0))
+
+    ' カテゴリ内の先頭なら、前の作業名はない
+    If currentIndex = firstIndex Then Exit Function
+
+    ' 直前の Collection アイテムから作業名を取得
+    GetPreviousWork = CStr(data(currentIndex - 1)("列2"))
+
+End Function
+
+
+' 使用例
+Public Sub Example()
+
+    Dim data As Collection
+    Dim index As Object
+    Dim previousWork As String
+
+    ' data は、別途作成済みの Collection を使用する
+    ' Set data = ...
+
+    Set index = CreateWorkIndex(data)
+
+    previousWork = GetPreviousWork(data, index, "B", "作業02")
+
+    Debug.Print previousWork
+
+End Sub
